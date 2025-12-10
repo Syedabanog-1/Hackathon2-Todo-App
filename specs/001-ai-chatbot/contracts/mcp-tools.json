@@ -1,0 +1,278 @@
+{
+  "$schema": "https://modelcontextprotocol.io/schema/2025-06-18/tools.json",
+  "tools": [
+    {
+      "name": "add_task",
+      "description": "Add a new task to the todo list with optional due date/time and metadata",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Task title (required)",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional detailed task description",
+            "maxLength": 1000
+          },
+          "datetime": {
+            "type": "string",
+            "description": "Due date/time in ISO 8601 format (YYYY-MM-DDTHH:MM:SS) or null. Examples: '2025-12-15', '2025-12-15T14:30:00'",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2})?$"
+          },
+          "priority": {
+            "type": "string",
+            "description": "Task priority level",
+            "enum": ["low", "medium", "high"],
+            "default": "medium"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "Additional task metadata (tags, notes, category, etc.)",
+            "properties": {
+              "tags": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Array of tags for categorization"
+              },
+              "notes": {
+                "type": "string",
+                "description": "Additional notes or context"
+              },
+              "category": {
+                "type": "string",
+                "description": "Task category (work, personal, etc.)"
+              }
+            }
+          }
+        },
+        "required": ["title"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "Unique identifier of the created task"
+          },
+          "status": {
+            "type": "string",
+            "description": "Creation status",
+            "enum": ["created", "error"]
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable confirmation message"
+          }
+        },
+        "required": ["task_id", "status", "message"]
+      }
+    },
+    {
+      "name": "update_task",
+      "description": "Update an existing task by ID. Can modify title, description, datetime, priority, or status",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "ID of the task to update (required)"
+          },
+          "updates": {
+            "type": "object",
+            "description": "Fields to update (only provided fields will be changed)",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "New task title",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "description": "New task description",
+                "maxLength": 1000
+              },
+              "datetime": {
+                "type": "string",
+                "description": "New due date/time in ISO 8601 format",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2})?$"
+              },
+              "priority": {
+                "type": "string",
+                "description": "New priority level",
+                "enum": ["low", "medium", "high"]
+              },
+              "status": {
+                "type": "string",
+                "description": "New task status",
+                "enum": ["incomplete", "complete"]
+              },
+              "metadata": {
+                "type": "object",
+                "description": "New metadata (replaces existing)"
+              }
+            }
+          }
+        },
+        "required": ["task_id", "updates"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "ID of updated task"
+          },
+          "status": {
+            "type": "string",
+            "description": "Update status",
+            "enum": ["updated", "not_found", "error"]
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable result message"
+          },
+          "updated_fields": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "List of fields that were updated"
+          }
+        },
+        "required": ["task_id", "status", "message"]
+      }
+    },
+    {
+      "name": "delete_task",
+      "description": "Delete a task by ID. Requires confirmation for completed tasks",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "ID of the task to delete (required)"
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Confirmation flag (required for completed tasks)",
+            "default": false
+          }
+        },
+        "required": ["task_id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "description": "ID of deleted task"
+          },
+          "status": {
+            "type": "string",
+            "description": "Deletion status",
+            "enum": ["deleted", "not_found", "confirmation_required", "error"]
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable result message"
+          }
+        },
+        "required": ["task_id", "status", "message"]
+      }
+    },
+    {
+      "name": "list_tasks",
+      "description": "Retrieve a list of tasks with optional filtering by status, priority, date range, or search text",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "object",
+            "description": "Optional filters to narrow task list",
+            "properties": {
+              "status": {
+                "type": "string",
+                "description": "Filter by task status",
+                "enum": ["incomplete", "complete", "all"],
+                "default": "all"
+              },
+              "priority": {
+                "type": "string",
+                "description": "Filter by priority level",
+                "enum": ["low", "medium", "high"]
+              },
+              "due_date_from": {
+                "type": "string",
+                "description": "Start of date range (ISO 8601: YYYY-MM-DD)",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "due_date_to": {
+                "type": "string",
+                "description": "End of date range (ISO 8601: YYYY-MM-DD)",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "search_text": {
+                "type": "string",
+                "description": "Search within title or description"
+              },
+              "tags": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Filter by tags (matches any)"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "Maximum number of tasks to return",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 50
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "description": "Array of matching tasks",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer", "description": "Task ID"},
+                "title": {"type": "string", "description": "Task title"},
+                "description": {"type": "string", "description": "Task description"},
+                "due_date": {"type": "string", "description": "Due date (YYYY-MM-DD)"},
+                "due_time": {"type": "string", "description": "Due time (HH:MM:SS)"},
+                "priority": {"type": "string", "description": "Priority level"},
+                "status": {"type": "string", "description": "Task status"},
+                "metadata": {"type": "object", "description": "Additional metadata"},
+                "created_at": {"type": "string", "description": "Creation timestamp"},
+                "updated_at": {"type": "string", "description": "Last update timestamp"}
+              },
+              "required": ["id", "title", "status"]
+            }
+          },
+          "total_count": {
+            "type": "integer",
+            "description": "Total number of matching tasks"
+          },
+          "status": {
+            "type": "string",
+            "description": "Query status",
+            "enum": ["success", "error"]
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable result message"
+          }
+        },
+        "required": ["tasks", "total_count", "status", "message"]
+      }
+    }
+  ]
+}
