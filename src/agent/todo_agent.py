@@ -7,11 +7,7 @@ for todo list management using natural language.
 from typing import Optional, Dict, Any
 import os
 
-# Note: openai_agents will be installed via requirements-chatbot.txt
-# For now, we define the agent structure assuming the SDK is available
-# When the package is installed, these imports will work:
-# from openai_agents import Agent, Runner, function_tool
-
+from agents import Agent, Runner
 from .context import ConversationContext
 from ..mcp import todo_tools
 
@@ -144,20 +140,21 @@ class TodoAgent:
         # Initialize conversation context
         self.context = ConversationContext()
 
-        # Agent will be initialized when openai-agents is installed
-        self.agent = None
-        self.runner = None
+        # Initialize OpenAI Agent
+        self.agent = Agent(
+            name="TodoManagerAgent",
+            instructions=AGENT_INSTRUCTIONS,
+            tools=[
+                todo_tools.add_task,
+                todo_tools.list_tasks,
+                todo_tools.update_task,
+                todo_tools.delete_task
+            ],
+            model="gpt-4o"
+        )
+        self.runner = Runner()
 
-        # Note: Actual agent initialization will happen when SDK is available:
-        # self.agent = Agent(
-        #     name="TodoManagerAgent",
-        #     instructions=AGENT_INSTRUCTIONS,
-        #     tools=[add_task, list_tasks, update_task, delete_task],
-        #     model="gpt-4o"  # or gpt-4o-mini for faster/cheaper responses
-        # )
-        # self.runner = Runner(agent=self.agent)
-
-    def process_message(self, message: str) -> str:
+    async def process_message(self, message: str) -> str:
         """
         Process a user message and return the agent's response.
 
@@ -166,23 +163,17 @@ class TodoAgent:
 
         Returns:
             Agent's response as a string
-
-        Note:
-            This method will use the OpenAI Agents SDK Runner when available.
-            For now, it's a placeholder that will be implemented with the SDK.
         """
         # Update context
         self.context.update_activity()
 
-        # TODO: Implement actual agent processing when openai-agents is installed
-        # response = self.runner.run(message, context=self.context.to_dict())
-        # return response.text
-
-        # Placeholder response
-        return (
-            "TodoAgent initialized but OpenAI Agents SDK not yet installed. "
-            "Install with: pip install -r src/requirements-chatbot.txt"
-        )
+        try:
+            # Run the agent with context
+            # For this version, we'll assume standard run
+            result = await self.runner.run(self.agent, message)
+            return result.final_output
+        except Exception as e:
+            return f"❌ Agent Error: {str(e)}"
 
     def reset_context(self):
         """Reset conversation context to start fresh."""

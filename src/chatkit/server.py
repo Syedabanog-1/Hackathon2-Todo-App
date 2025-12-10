@@ -82,164 +82,357 @@ async def health_check():
 @app.get("/chatkit")
 async def chatkit_interface():
     """
-    GET endpoint for /chatkit - displays HTML interface for browser testing.
+    GET endpoint for /chatkit - displays interactive Chat UI.
     """
     html_content = """
     <!DOCTYPE html>
     <html>
     <head>
         <title>AI Chatbot Todo Manager</title>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <style>
+            :root {
+                --primary: #667eea;
+                --secondary: #764ba2;
+                --bg: #f4f7f6;
+                --chat-bg: #ffffff;
+                --user-msg: #667eea;
+                --bot-msg: #f1f0f0;
+            }
             body {
                 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                margin: 0;
+                padding: 0;
+                background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+                height: 100vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+            }
+            .chat-container {
+                width: 90%;
                 max-width: 800px;
-                margin: 50px auto;
-                padding: 20px;
-                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                min-height: 100vh;
-            }
-            .container {
-                background: white;
-                padding: 30px;
+                background: var(--chat-bg);
                 border-radius: 15px;
-                box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+                box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+                height: 80vh;
             }
-            h1 {
-                color: #667eea;
-                text-align: center;
-                margin-bottom: 10px;
-            }
-            .subtitle {
-                text-align: center;
-                color: #666;
-                margin-bottom: 30px;
-            }
-            .api-info {
-                background: #f8f9fa;
+            .header {
+                background: var(--primary);
+                color: white;
                 padding: 20px;
+                text-align: center;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .header h1 {
+                margin: 0;
+                font-size: 1.5rem;
+            }
+            .status {
+                font-size: 0.8rem;
+                background: rgba(255,255,255,0.2);
+                padding: 4px 8px;
                 border-radius: 10px;
-                border-left: 4px solid #667eea;
-                margin-bottom: 20px;
             }
-            .api-info h3 {
-                margin-top: 0;
-                color: #667eea;
+            .chat-box {
+                flex: 1;
+                padding: 20px;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 15px;
             }
-            .endpoint {
-                background: #e9ecef;
+            .message {
+                max-width: 80%;
+                padding: 12px 16px;
+                border-radius: 15px;
+                line-height: 1.5;
+                position: relative;
+                word-wrap: break-word;
+            }
+            .message.user {
+                align-self: flex-end;
+                background: var(--user-msg);
+                color: white;
+                border-bottom-right-radius: 5px;
+            }
+            .message.bot {
+                align-self: flex-start;
+                background: var(--bot-msg);
+                color: #333;
+                border-bottom-left-radius: 5px;
+            }
+            .message.error {
+                align-self: center;
+                background: #ffebee;
+                color: #c62828;
+                border: 1px solid #ffcdd2;
+            }
+            .input-area {
+                padding: 20px;
+                background: #eee;
+                display: flex;
+                gap: 10px;
+                border-top: 1px solid #ddd;
+            }
+            input[type="text"] {
+                flex: 1;
+                padding: 12px;
+                border: 1px solid #ddd;
+                border-radius: 25px;
+                outline: none;
+                font-size: 16px;
+            }
+            input[type="text"]:focus {
+                border-color: var(--primary);
+            }
+            button {
+                background: var(--primary);
+                color: white;
+                border: none;
+                padding: 0 25px;
+                border-radius: 25px;
+                font-weight: bold;
+                cursor: pointer;
+                transition: transform 0.1s;
+            }
+            button:active {
+                transform: scale(0.95);
+            }
+            button:disabled {
+                background: #ccc;
+                cursor: not-allowed;
+            }
+            .markdown-body pre {
+                background: #2d2d2d;
+                color: #ccc;
                 padding: 10px;
                 border-radius: 5px;
-                font-family: monospace;
-                margin: 10px 0;
+                overflow-x: auto;
             }
-            .method {
-                display: inline-block;
-                padding: 3px 8px;
-                border-radius: 3px;
-                font-weight: bold;
-                margin-right: 10px;
+            .suggestions {
+                padding: 10px 20px;
+                display: flex;
+                gap: 10px;
+                overflow-x: auto;
+                background: #f9f9f9;
+                border-bottom: 1px solid #eee;
             }
-            .post {
-                background: #28a745;
-                color: white;
+            .suggestion-chip {
+                background: white;
+                border: 1px solid #ddd;
+                padding: 6px 12px;
+                border-radius: 15px;
+                font-size: 0.9rem;
+                cursor: pointer;
+                white-space: nowrap;
+                color: #555;
             }
-            .get {
-                background: #007bff;
-                color: white;
+            .suggestion-chip:hover {
+                background: #f0f0f0;
+                border-color: #ccc;
             }
-            code {
-                background: #f1f3f5;
-                padding: 2px 6px;
-                border-radius: 3px;
-                font-size: 14px;
+            
+            /* Loading dots */
+            .typing {
+                display: flex;
+                gap: 5px;
+                padding: 10px 15px;
+                background: var(--bot-msg);
+                border-radius: 15px;
+                align-self: flex-start;
+                width: fit-content;
             }
-            .example {
-                background: #fff3cd;
-                border-left: 4px solid #ffc107;
-                padding: 15px;
-                margin: 15px 0;
-                border-radius: 5px;
+            .dot {
+                width: 8px;
+                height: 8px;
+                background: #999;
+                border-radius: 50%;
+                animation: bounce 1.4s infinite ease-in-out both;
             }
-            .example h4 {
-                margin-top: 0;
-                color: #856404;
-            }
-            ul {
-                line-height: 1.8;
-            }
-            a {
-                color: #667eea;
-                text-decoration: none;
-            }
-            a:hover {
-                text-decoration: underline;
+            .dot:nth-child(1) { animation-delay: -0.32s; }
+            .dot:nth-child(2) { animation-delay: -0.16s; }
+            @keyframes bounce {
+                0%, 80%, 100% { transform: scale(0); }
+                40% { transform: scale(1); }
             }
         </style>
     </head>
     <body>
-        <div class="container">
-            <h1>🤖 AI Chatbot Todo Manager</h1>
-            <p class="subtitle">Natural Language Interface for Task Management</p>
-            
-            <div class="api-info">
-                <h3>📡 API Endpoints</h3>
-                
-                <div class="endpoint">
-                    <span class="method post">POST</span>
-                    <strong>/chatkit</strong> - Process chat messages
-                </div>
-                
-                <div class="endpoint">
-                    <span class="method get">GET</span>
-                    <strong>/health</strong> - <a href="/health">Health check</a>
-                </div>
-                
-                <div class="endpoint">
-                    <span class="method get">GET</span>
-                    <strong>/docs</strong> - <a href="/docs">Interactive API documentation</a>
-                </div>
-                
-                <div class="endpoint">
-                    <span class="method post">POST</span>
-                    <strong>/reset</strong> - Reset conversation context
-                </div>
-                
-                <div class="endpoint">
-                    <span class="method get">GET</span>
-                    <strong>/context</strong> - <a href="/context">Get current context</a>
-                </div>
+        <div class="chat-container">
+            <div class="header">
+                <div style="width: 60px"></div> <!-- Spacer -->
+                <h1>🤖 TodoChat</h1>
+                <div class="status" id="status">Connecting...</div>
             </div>
             
-            <div class="example">
-                <h4>💡 How to Use the API</h4>
-                <p>Send a POST request to <code>/chatkit</code> with JSON body:</p>
-                <pre><code>{
-  "message": "Add a task to buy groceries tomorrow",
-  "stream": false
-}</code></pre>
-                
-                <p><strong>Example with curl:</strong></p>
-                <pre><code>curl -X POST http://localhost:8000/chatkit \\
-  -H "Content-Type: application/json" \\
-  -d '{"message": "What's on my todo list?"}'</code></pre>
+            <div class="suggestions">
+                <div class="suggestion-chip" onclick="setInput('What is on my todo list?')">📋 List Tasks</div>
+                <div class="suggestion-chip" onclick="setInput('Add a task to buy milk tomorrow')">➕ Add Task</div>
+                <div class="suggestion-chip" onclick="setInput('What do I have tomorrow?')">📅 Tomorrow</div>
+                <div class="suggestion-chip" onclick="setInput('Show high priority tasks')">🔴 High Priority</div>
             </div>
-            
-            <div class="example">
-                <h4>✨ Natural Language Examples</h4>
-                <ul>
-                    <li>"Add a task to prepare presentation for Monday"</li>
-                    <li>"What do I have tomorrow?"</li>
-                    <li>"Show me my high priority tasks"</li>
-                    <li>"Mark the meeting task as done"</li>
-                    <li>"Delete the grocery task"</li>
-                </ul>
+
+            <div class="chat-box" id="chatBox">
+                <div class="message bot">
+                    Hello! I'm your AI Todo Assistant. <br>
+                    You can ask me to add tasks, list them, or manage your schedule using natural language.
+                </div>
             </div>
-            
-            <div class="api-info">
-                <h3>📚 Documentation</h3>
-                <p>Visit <a href="/docs">/docs</a> for interactive API documentation with request/response examples.</p>
-            </div>
+
+            <form class="input-area" onsubmit="sendMessage(event)">
+                <input type="text" id="userInput" placeholder="Type your message here..." autocomplete="off">
+                <button type="submit" id="sendBtn">Send</button>
+            </form>
         </div>
+
+        <script>
+            const chatBox = document.getElementById('chatBox');
+            const userInput = document.getElementById('userInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const statusDiv = document.getElementById('status');
+            
+            // Check health on load
+            checkHealth();
+            
+            function setInput(text) {
+                userInput.value = text;
+                userInput.focus();
+            }
+
+            async function checkHealth() {
+                try {
+                    const res = await fetch('/health');
+                    const data = await res.json();
+                    if (data.status === 'healthy') {
+                        statusDiv.textContent = '🟢 Online';
+                        statusDiv.style.background = 'rgba(0, 128, 0, 0.2)';
+                    } else {
+                        statusDiv.textContent = '🔴 Issue';
+                        statusDiv.style.background = 'rgba(255, 0, 0, 0.2)';
+                    }
+                } catch (e) {
+                    statusDiv.textContent = '🔴 Offline';
+                    statusDiv.style.background = 'rgba(255, 0, 0, 0.2)';
+                }
+            }
+
+            function addMessage(text, sender) {
+                const div = document.createElement('div');
+                div.className = `message ${sender}`;
+                
+                // Parse IDs and add buttons if bot message
+                if (sender === 'bot') {
+                    // Normalize text to be safe for regex - use string replace instead of regex literal for safety in Python string
+                    let htmlText = text.split('\\n').join('<br>');
+                    
+                    // Regex to find [ID:123] pattern - use constructor to avoid literal backslash issues
+                    // Pattern: \[ID\s*:\s*(\d+)\]
+                    // Quadruple escape for Python string -> JS string -> Regex: \\\\[ID\\\\s*:\\\\s*(\\\\d+)\\\\]
+                    const idRegex = new RegExp("\\\\[ID\\\\s*:\\\\s*(\\\\d+)\\\\]", "g");
+                    
+                    if (idRegex.test(htmlText)) {
+                         htmlText = htmlText.replace(idRegex, (match, id) => {
+                            // Ensure ID is passed as a number or string safely
+                            return `<span class="task-actions" style="display: inline-block; margin-left: 10px; white-space: nowrap;">
+                                <button type="button" onclick="updateTask('${id}')" title="Update" style="padding: 4px 8px; font-size: 0.9rem; background: #e0e0e0; border: 1px solid #ccc; border-radius: 4px; color: #333; margin-right: 5px; cursor: pointer; display: inline-flex; align-items: center;">✏️ Edit</button>
+                                <button type="button" onclick="deleteTask('${id}')" title="Delete" style="padding: 4px 8px; font-size: 0.9rem; background: #ffebee; border: 1px solid #ffcdd2; border-radius: 4px; color: #c62828; cursor: pointer; display: inline-flex; align-items: center;">🗑️ Del</button>
+                            </span>`;
+                        });
+                        // Use inline-block and specific styling to ensure visibility
+                        div.innerHTML = htmlText;
+                    } else {
+                         div.textContent = text;
+                         div.style.whiteSpace = 'pre-wrap';
+                    }
+                } else {
+                    div.textContent = text;
+                     div.style.whiteSpace = 'pre-wrap';
+                }
+
+                chatBox.appendChild(div);
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+
+            function updateTask(id) {
+                const input = document.getElementById('userInput');
+                input.value = `Update task ${id} to `;
+                input.focus();
+            }
+
+            function deleteTask(id) {
+                 if(confirm('Are you sure you want to delete this task?')) {
+                    setInput(`Delete task ${id}`);
+                    document.getElementById('sendBtn').click();
+                 }
+            }
+
+            function showTyping() {
+                const div = document.createElement('div');
+                div.className = 'typing';
+                div.id = 'typingIndicator';
+                div.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+                chatBox.appendChild(div);
+                chatBox.scrollTop = chatBox.scrollHeight;
+                return div;
+            }
+
+            function removeTyping() {
+                const el = document.getElementById('typingIndicator');
+                if (el) el.remove();
+            }
+
+            async function sendMessage(e) {
+                e.preventDefault();
+                const message = userInput.value.trim();
+                if (!message) return;
+
+                // Add user message
+                addMessage(message, 'user');
+                userInput.value = '';
+                userInput.disabled = true;
+                sendBtn.disabled = true;
+                
+                showTyping();
+
+                try {
+                    const response = await fetch('/chatkit', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            message: message,
+                            stream: false
+                        })
+                    });
+
+                    const data = await response.json();
+                    removeTyping();
+                    userInput.disabled = false;
+                    sendBtn.disabled = false;
+                    userInput.focus();
+
+                    if (response.ok) {
+                        addMessage(data.response, 'bot');
+                    } else {
+                        addMessage(`Error: ${data.detail || 'Something went wrong'}`, 'error');
+                    }
+                } catch (error) {
+                    removeTyping();
+                    userInput.disabled = false;
+                    sendBtn.disabled = false;
+                    addMessage(`Network Error: ${error.message}`, 'error');
+                }
+            }
+        </script>
     </body>
     </html>
     """
@@ -277,7 +470,7 @@ async def chatkit_endpoint(request: Request):
         # Process message with agent
         # TODO: Implement actual streaming when openai-agents is installed
         # For now, return synchronous response
-        response = agent.process_message(message)
+        response = await agent.process_message(message)
 
         if stream:
             # Return streaming response (SSE format)

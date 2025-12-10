@@ -30,14 +30,15 @@ def get_storage() -> TodoStorage:
     return _storage
 
 
-# MCP Tools (will be decorated with @function_tool when openai-agents is installed)
+from agents import function_tool
 
+# MCP Tools
+@function_tool
 def add_task(
     title: str,
     description: str = None,
     datetime: str = None,
-    priority: str = "medium",
-    metadata: dict = None
+    priority: str = "medium"
 ) -> Dict[str, Any]:
     """
     Add a new task to the todo list.
@@ -76,11 +77,11 @@ def add_task(
             due_date=due_date,
             due_time=due_time,
             priority=priority,
-            metadata=metadata
+            metadata=None
         )
 
         # Build confirmation message
-        message = f"✅ Task '{title}' created successfully"
+        message = f"[ID:{task_id}] ✅ Task '{title}' created successfully"
         if due_date:
             message += f" for {due_date}"
         if due_time:
@@ -107,6 +108,7 @@ def add_task(
         }
 
 
+@function_tool
 def list_tasks(
     status: str = "all",
     priority: str = None,
@@ -175,14 +177,14 @@ def list_tasks(
         }
 
 
+@function_tool
 def update_task(
     task_id: int,
     title: str = None,
     description: str = None,
     datetime: str = None,
     priority: str = None,
-    status: str = None,
-    metadata: dict = None
+    status: str = None
 ) -> Dict[str, Any]:
     """
     Update an existing task.
@@ -257,9 +259,10 @@ def update_task(
             updates['status'] = status
             updated_fields.append('status')
 
-        if metadata is not None:
-            updates['metadata'] = metadata
-            updated_fields.append('metadata')
+        # Metadata update removed to support strict schema
+        # if metadata is not None:
+        #     updates['metadata'] = metadata
+        #     updated_fields.append('metadata')
 
         # Perform update
         if not updates:
@@ -307,6 +310,7 @@ def update_task(
         }
 
 
+@function_tool
 def delete_task(
     task_id: int,
     confirm: bool = False
@@ -399,7 +403,8 @@ def _format_task_list(tasks: List[Dict[str, Any]], status: str, priority: str, s
         checkbox = "[x]" if task['status'] == 'complete' else "[ ]"
         priority_emoji = {"high": "🔴", "medium": "🟡", "low": "🟢"}.get(task['priority'], "⚪")
 
-        line = f"{checkbox} {priority_emoji} **{task['title']}**"
+        # Include ID for frontend parsing
+        line = f"[ID:{task['id']}] {checkbox} {priority_emoji} **{task['title']}**"
 
         if task.get('due_date'):
             line += f" (Due: {task['due_date']}"
