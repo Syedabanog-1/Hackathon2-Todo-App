@@ -1,0 +1,16 @@
+# Example ConfigMap Manifest for Todo App
+# Stores non-sensitive application configuration
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-app-config
+  labels:
+    app: todo-app
+    component: backend
+    managed-by: helm
+data:
+  CHATBOT_HOST: "0.0.0.0"
+  CHATBOT_PORT: "8000"
+  DATABASE_PATH: "/app/data/tasks.db"
+  LOG_LEVEL: "INFO"

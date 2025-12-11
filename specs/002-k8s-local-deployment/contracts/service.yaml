@@ -1,0 +1,26 @@
+# Example Service Manifest for Todo App
+# Exposes the application via stable network endpoint
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-app
+  labels:
+    app: todo-app
+    component: backend
+    managed-by: helm
+spec:
+  type: LoadBalancer  # Use LoadBalancer for Minikube tunnel access
+  selector:
+    app: todo-app
+    component: backend
+  ports:
+  - name: http
+    protocol: TCP
+    port: 8000        # External port
+    targetPort: http  # Pod container port (8000)
+  # Optional: Session affinity for sticky sessions
+  # sessionAffinity: ClientIP
+  # sessionAffinityConfig:
+  #   clientIP:
+  #     timeoutSeconds: 10800

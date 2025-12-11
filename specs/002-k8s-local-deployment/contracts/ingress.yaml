@@ -1,0 +1,66 @@
+# Example Ingress Manifest for Todo App
+# Provides hostname-based external access (alternative to LoadBalancer)
+# Optional - disabled by default
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: todo-app
+  labels:
+    app: todo-app
+    component: backend
+    managed-by: helm
+  annotations:
+    # nginx ingress controller annotations
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    # Optional: SSL redirect
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Optional: Rate limiting
+    # nginx.ingress.kubernetes.io/limit-rps: "10"
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: todo-app.local  # Access via http://todo-app.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: todo-app
+            port:
+              number: 8000
+  # Optional: TLS configuration
+  # tls:
+  # - hosts:
+  #   - todo-app.local
+  #   secretName: todo-app-tls
+
+---
+# Setup Instructions for Minikube:
+#
+# 1. Enable Ingress addon:
+#    minikube addons enable ingress
+#
+# 2. Add hostname to /etc/hosts:
+#    echo "$(minikube ip) todo-app.local" | sudo tee -a /etc/hosts
+#
+# 3. Apply Ingress manifest:
+#    kubectl apply -f ingress.yaml
+#
+# 4. Wait for Ingress to be ready:
+#    kubectl get ingress todo-app -w
+#
+# 5. Access application:
+#    curl http://todo-app.local
+#    # Or open in browser: http://todo-app.local/chatkit
+#
+# Troubleshooting:
+#   # Check Ingress controller logs
+#   kubectl logs -n ingress-nginx -l app.kubernetes.io/name=ingress-nginx
+#
+#   # Check Ingress events
+#   kubectl describe ingress todo-app
+#
+#   # Verify DNS resolution
+#   nslookup todo-app.local

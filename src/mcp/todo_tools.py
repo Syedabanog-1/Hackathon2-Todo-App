@@ -12,8 +12,11 @@ from .date_parser import parse_natural_datetime, parse_date_range_keyword
 from ..models.task_model import TodoStorage
 
 
-# Global storage instance (will be initialized by agent)
+
+# Global storage instance
 _storage: Optional[TodoStorage] = None
+# Global context instance
+_context: Any = None
 
 
 def initialize_storage(db_path: str = None):
@@ -28,6 +31,17 @@ def get_storage() -> TodoStorage:
     if _storage is None:
         initialize_storage()
     return _storage
+
+
+def set_context(context: Any):
+    """Set the global conversation context."""
+    global _context
+    _context = context
+
+
+def get_context() -> Any:
+    """Get the global conversation context."""
+    return _context
 
 
 from agents import function_tool
@@ -48,7 +62,6 @@ def add_task(
         description: Optional detailed description (max 1000 chars)
         datetime: Due date/time in natural language (e.g., 'tomorrow at 5pm') or ISO 8601 format
         priority: Task priority - 'low', 'medium', or 'high' (default: 'medium')
-        metadata: Additional task metadata like tags, notes, category
 
     Returns:
         Dictionary with task_id, status ('created' or 'error'), and confirmation message
@@ -79,6 +92,11 @@ def add_task(
             priority=priority,
             metadata=None
         )
+
+        # Record in context
+        context = get_context()
+        if context:
+            context.record_task_creation(task_id)
 
         # Build confirmation message
         message = f"[ID:{task_id}] ✅ Task '{title}' created successfully"
@@ -149,6 +167,13 @@ def list_tasks(
 
         # Convert Task objects to dictionaries
         tasks_data = [task.to_dict() for task in tasks]
+
+        # Record in context
+        context = get_context()
+        if context:
+            # Extract IDs for context recording
+            task_ids = [t['id'] for t in tasks_data]
+            context.record_task_list(task_ids)
 
         # Handle empty list
         if not tasks_data:
@@ -276,6 +301,11 @@ def update_task(
         success = storage.update_task(task_id, updates)
 
         if success:
+            # Record in context
+            context = get_context()
+            if context:
+                context.record_task_update(task_id, updated_fields)
+
             message = f"✅ Task '{task.title}' updated successfully"
             if updated_fields:
                 message += f" (Updated: {', '.join(updated_fields)})"
@@ -349,6 +379,11 @@ def delete_task(
         success = storage.delete_task(task_id)
 
         if success:
+            # Record in context
+            context = get_context()
+            if context:
+                context.record_task_deletion(task_id)
+
             return {
                 "task_id": task_id,
                 "status": "deleted",

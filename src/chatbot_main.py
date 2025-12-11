@@ -34,6 +34,25 @@ def validate_environment():
         raise ValueError("OPENAI_API_KEY not configured")
 
 
+
+def is_port_in_use(port: int) -> bool:
+    """Check if a port is already in use on localhost."""
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        return s.connect_ex(('localhost', port)) == 0
+
+
+def find_available_port(start_port: int, max_attempts: int = 10) -> int:
+    """Find the first available port starting from start_port."""
+    port = start_port
+    for _ in range(max_attempts):
+        if not is_port_in_use(port):
+            return port
+        print(f"[WARNING] Port {port} is in use, trying next port...")
+        port += 1
+    raise RuntimeError(f"Could not find an available port after {max_attempts} attempts")
+
+
 def main():
     """
     Main entry point for the chatbot server.
@@ -62,12 +81,21 @@ def main():
 
     # Get server configuration
     host = os.getenv('CHATBOT_HOST', '0.0.0.0')
-    port = int(os.getenv('CHATBOT_PORT', 8000))
+    configured_port = int(os.getenv('CHATBOT_PORT', 8000))
     log_level = os.getenv('LOG_LEVEL', 'info').lower()
+
+    # Find available port
+    try:
+        port = find_available_port(configured_port)
+    except RuntimeError as e:
+        print(f"[ERROR] {e}")
+        sys.exit(1)
 
     print(f"\n[INFO] Server configuration:")
     print(f"  Host: {host}")
     print(f"  Port: {port}")
+    if port != configured_port:
+        print(f"  (Note: Port auto-switched from {configured_port} because it was busy)")
     print(f"  Log Level: {log_level}")
     print(f"  Database: {os.getenv('DATABASE_PATH', './data/tasks.db')}")
 
@@ -75,6 +103,7 @@ def main():
     print(f"[INFO] API will be available at: http://{host}:{port}")
     print(f"[INFO] API documentation: http://{host}:{port}/docs")
     print(f"[INFO] Health check: http://{host}:{port}/health")
+    print(f"[INFO] Chat Interface: http://localhost:{port}/chatkit")
     print("\n[INFO] Press CTRL+C to stop the server\n")
     print("=" * 60)
 
@@ -85,7 +114,7 @@ def main():
             host=host,
             port=port,
             log_level=log_level,
-            reload=False,  # Set to True for development
+            reload=True,  # Enable reload for better dev experience
             access_log=True
         )
     except KeyboardInterrupt:

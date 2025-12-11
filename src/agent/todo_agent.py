@@ -137,8 +137,9 @@ class TodoAgent:
         # Initialize storage
         todo_tools.initialize_storage(self.db_path)
 
-        # Initialize conversation context
+        # Initialize context in tools
         self.context = ConversationContext()
+        todo_tools.set_context(self.context)
 
         # Initialize OpenAI Agent
         self.agent = Agent(
@@ -166,6 +167,13 @@ class TodoAgent:
         """
         # Update context
         self.context.update_activity()
+        
+        # Build dynamic instructions with context
+        context_summary = self._build_context_summary()
+        dynamic_instructions = f"{AGENT_INSTRUCTIONS}\n\n{context_summary}"
+        
+        # Update agent instructions for this turn
+        self.agent.instructions = dynamic_instructions
 
         try:
             # Run the agent with context
@@ -174,6 +182,25 @@ class TodoAgent:
             return result.final_output
         except Exception as e:
             return f"❌ Agent Error: {str(e)}"
+
+    def _build_context_summary(self) -> str:
+        """Build a summary of the current context for the LLM."""
+        lines = ["## Current Conversation Context", ""]
+        
+        if self.context.last_action:
+            lines.append(f"- Last Action: {self.context.last_action}")
+            
+        if self.context.referenced_tasks:
+            lines.append(f"- Recently Referenced Tasks (IDs): {self.context.referenced_tasks}")
+            # Hint for ordinal resolution
+            if self.context.last_listed_tasks:
+                lines.append(f"- Last Listed Tasks (Order 1-{len(self.context.last_listed_tasks)}): {self.context.last_listed_tasks}")
+                lines.append("  (Use these IDs for 'first', 'second', 'last' references)")
+                
+        if self.context.last_created_task_id:
+            lines.append(f"- Last Created Task ID: {self.context.last_created_task_id}")
+            
+        return "\n".join(lines)
 
     def reset_context(self):
         """Reset conversation context to start fresh."""

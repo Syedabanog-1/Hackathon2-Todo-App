@@ -1,0 +1,41 @@
+# Example PersistentVolumeClaim Manifest for Todo App
+# Requests persistent storage for SQLite database
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: todo-app-pvc
+  labels:
+    app: todo-app
+    component: backend
+    managed-by: helm
+spec:
+  accessModes:
+    - ReadWriteOnce  # Single pod can mount (SQLite requirement)
+  resources:
+    requests:
+      storage: 1Gi   # Request 1GB of storage
+  storageClassName: standard  # Minikube default (hostPath)
+  # Optional: Volume selector for binding to specific PV
+  # selector:
+  #   matchLabels:
+  #     app: todo-app
+
+---
+# Storage Behavior in Minikube:
+#
+# - StorageClass: standard (hostPath provisioner)
+# - Location: /tmp/hostpath-provisioner/ on Minikube VM
+# - Persistence: Survives pod restarts and Helm upgrades
+# - Destruction: Data lost when PVC deleted or Minikube cluster destroyed
+#
+# Backup Strategy for Local Development:
+#   # Extract database from pod
+#   kubectl cp todo-app-<pod-id>:/app/data/tasks.db ./backup-tasks.db
+#
+#   # Restore database to pod
+#   kubectl cp ./backup-tasks.db todo-app-<pod-id>:/app/data/tasks.db
+#
+# Check PVC status:
+#   kubectl get pvc todo-app-pvc
+#   kubectl describe pvc todo-app-pvc
